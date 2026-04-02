@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ── Auth.js models ──────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+  rooms         Room[]    @relation("RoomOwner")
+  memberships   RoomMember[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ── Application models ──────────────────────────────────────
+
+model Room {
+  id        String       @id @default(cuid())
+  name      String
+  slug      String       @unique
+  ownerId   String
+  owner     User         @relation("RoomOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members   RoomMember[]
+  elements  Element[]
+  isPublic  Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([ownerId])
+  @@index([slug])
+}
+
+model RoomMember {
+  id     String         @id @default(cuid())
+  roomId String
+  userId String
+  role   RoomMemberRole @default(EDITOR)
+  room   Room           @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+}
+
+enum RoomMemberRole {
+  VIEWER
+  EDITOR
+  ADMIN
+}
+
+model Element {
+  id             String   @id @default(cuid())
+  roomId         String
+  room           Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  type           String   // rectangle, ellipse, line, arrow, freedraw, text, diamond
+  x              Float
+  y              Float
+  width          Float    @default(0)
+  height         Float    @default(0)
+  points         Json?    // for freedraw / line / arrow
+  strokeColor    String   @default("#000000")
+  fillColor      String   @default("transparent")
+  strokeWidth    Float    @default(2)
+  roughness      Float    @default(1)
+  opacity        Float    @default(1)
+  text           String?
+  fontSize       Float    @default(20)
+  fontFamily     String   @default("hand")
+  rotation       Float    @default(0)
+  isDeleted      Boolean  @default(false)
+  orderIndex     Int      @default(0)
+  groupId        String?
+  version        Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([roomId])
+  @@index([roomId, isDeleted])
+}
